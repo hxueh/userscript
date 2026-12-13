@@ -3,7 +3,7 @@
 // @name:zh-CN   豆瓣移动版增强：广播 · 书影音 · 小组 · 搜索
 // @namespace    https://github.com/hxueh
 // @author       hxueh
-// @version      0.3.12
+// @version      0.3.13
 // @description  Replaces Douban mobile with a full-page interface for search, movies, TV, books, music, groups, and reviews. Sign in to browse friends’ posts and your library. Removes app prompts and uses your web session.
 // @description:zh-CN 为豆瓣移动版提供全屏界面，支持搜索、书影音、小组和评论。登录后可查看友邻广播与个人书影音。移除 App 提示，使用网页登录状态。
 // @match        https://m.douban.com/*
@@ -17,7 +17,6 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.3.11';
   const API = '/rexxar/api/v2';
   const H = 'dml/';
 
@@ -25,8 +24,13 @@
   const qs = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const getCookie = (n) => {
-    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + n + '=([^;]*)'));
-    return m ? decodeURIComponent(m[1]).replace(/"/g, '') : '';
+    // Blocked cookies and malformed escapes should leave public pages usable.
+    try {
+      const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + n + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]).replace(/"/g, '') : '';
+    } catch {
+      return '';
+    }
   };
   const ck = () => getCookie('ck');
   const loggedIn = () => !!ck();

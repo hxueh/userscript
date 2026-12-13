@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Taobao & Tmall Lite
 // @namespace    https://github.com/hxueh
-// @version      0.4.1
+// @version      0.4.2
 // @description  Simplifies Taobao and Tmall search and product pages with an iOS-style layout for phones and desktops. Keeps product details and buy buttons, removes ads and popups, and follows system dark mode.
 // @author       hxueh
 // @license      MIT
@@ -25,8 +25,20 @@
 // @noframes
 // ==/UserScript==
 
-(() => {
+(function bootWhenReady() {
     'use strict';
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     const STYLE_ID = 'tbl-style';
 

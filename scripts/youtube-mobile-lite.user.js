@@ -4,7 +4,7 @@
 // @name:zh-TW   YouTube 行動版精簡：首頁與原生播放器
 // @name:ja      YouTube Mobile Lite：シンプルホーム＆ネイティブプレーヤー
 // @namespace    https://github.com/hxueh
-// @version      0.1.19
+// @version      0.1.20
 // @description  Rebuilds YouTube mobile with an iOS-style pure video feed (Recommended & Subscriptions), creator profiles, native comments, high-quality DASH/HLS playback, background audio, search, and playlists—with zero Shorts.
 // @description:zh-CN 将 YouTube 移动版重构为无 Shorts 的 iOS 风格纯视频流（推荐与订阅）、创作者主页与原生评论区，支持高画质 DASH/HLS、后台音频、搜索与播放列表。
 // @description:zh-TW 將 YouTube 行動版重構為無 Shorts 的 iOS 風格純影片流（推薦與訂閱）、創作者主頁與原生留言區，支援高畫質 DASH/HLS、背景音訊、搜尋與播放清單。
@@ -19,7 +19,7 @@
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmZjAwMDAiLz48cGF0aCBkPSJNMjUgMjAgTDQ1IDMyIEwyNSA0NCBaIiBmaWxsPSIjZmZmIi8+PC9zdmc+Cg==
 // ==/UserScript==
 
-(() => {
+(async () => {
   "use strict";
 
   if (window.top !== window.self || location.hostname !== "m.youtube.com") {
@@ -27,6 +27,19 @@
   }
 
   installPageGuards();
+
+  // Chromium can discard a replacement document when window.stop() runs
+  // before the parser creates <html>. Keep the network guards active while waiting.
+  if (!document.documentElement) {
+    await new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!document.documentElement) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(document, { childList: true });
+    });
+  }
 
   // Runs inside the page before YouTube's own scripts so it can block:
   //   - YouTube's heavy mobile player and Polymer app bundles on taken-over routes;

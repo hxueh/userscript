@@ -3,7 +3,7 @@
 // @name:zh-CN   小红书精简版：首页 · 点点 · 发布 · 通知 · 消息
 // @namespace    https://github.com/hxueh
 // @author       hxueh
-// @version      0.7.5
+// @version      0.7.6
 // @description  A lighter, phone-style Xiaohongshu web: icon tab bar, slim search, Recommend-only feed, full-screen image viewer, no analytics.
 // @description:zh-CN 小红书网页精简版：图标标签栏、精简搜索、仅推荐流、全屏看图，并拦截统计请求。
 // @icon         data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20128%20128'%3E%3Crect%20width='128'%20height='128'%20rx='28'%20fill='%23ff2442'/%3E%3Crect%20x='38'%20y='22'%20width='52'%20height='84'%20rx='12'%20fill='none'%20stroke='white'%20stroke-width='7'/%3E%3Crect%20x='50'%20y='84'%20width='28'%20height='9'%20rx='4.5'%20fill='white'/%3E%3C/svg%3E
@@ -14,8 +14,20 @@
 // @license      MIT
 // ==/UserScript==
 
-(function () {
+(function bootWhenReady() {
   'use strict';
+
+  // Some managers inject before <html> exists. Watch only the document's
+  // direct children and disconnect before installing page hooks once.
+  if (!document.documentElement) {
+    const waitForRoot = new MutationObserver(() => {
+      if (!document.documentElement) return;
+      waitForRoot.disconnect();
+      bootWhenReady();
+    });
+    waitForRoot.observe(document, { childList: true });
+    return;
+  }
   if (window.top !== window.self) return;
 
   // ───────────────────────── m → www ─────────────────────────
@@ -520,7 +532,7 @@ html[data-xl-page="ai_chat"] .main-container .main-content > div {
   const TABS = {
     home:    ['首页', ['home'], /^(发现|首页)/],
     dots:    ['点点', ['aiChatNormal', 'aiChat'], /^点点/],
-    red:     ['点点', ['red'], /^RED/i],
+    red:     ['RED', ['red'], /^RED/i],
     live:    ['直播', ['live'], /^直播/],
     publish: ['发布', ['creator'], /^发布/],
     notify:  ['通知', ['notification'], /^通知/],
@@ -546,17 +558,18 @@ html[data-xl-page="ai_chat"] .main-container .main-content > div {
     const keys = slots.map(keyOf);
     // Logged out there is no 点点 entry, only RED (/red_video). Let RED fill
     // that slot instead of hiding it, so the bar always has six tabs.
-    if (!keys.includes('dots')) {
-      const i = keys.indexOf('red');
-      if (i >= 0) keys[i] = 'dots';
-    }
+    // Keep the real destination name even when RED occupies the chat slot.
+    const hasChat = keys.includes('dots');
     slots.forEach((slot, i) => {
       const key = keys[i];
-      if (!key) return;
-      slot.dataset.xlk = key;
+      if (!key) {
+        delete slot.dataset.xlk;
+        return;
+      }
+      slot.dataset.xlk = key === 'red' && !hasChat ? 'dots' : key;
       if (key === 'login') return;
       // Icon-only bar: expose the name as a tooltip / accessible label instead.
-      const holder = slot.querySelector('a, .bottom-channel');
+      const holder = slot.querySelector('a, .bottom-channel') || slot;
       if (holder && holder.title !== TABS[key][0]) holder.title = TABS[key][0];
     });
   }

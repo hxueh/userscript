@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Taobao & Tmall Mobile Lite
 // @namespace    https://github.com/hxueh
-// @version      0.2.0
+// @version      0.2.1
 // @description  A minimal, search-first interface across Taobao and Tmall mobile subdomains with iOS-style item pages in light and dark mode and fewer app prompts, overlays, ads, and recommendations.
 // @author       hxueh
 // @license      MIT
@@ -17,8 +17,20 @@
 // @noframes
 // ==/UserScript==
 
-(() => {
+(function bootWhenReady() {
     'use strict';
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     const SCRIPT_ID = 'tbml';
     const ROOT_ID = `${SCRIPT_ID}-root`;
@@ -1174,6 +1186,9 @@
             const appUrl = new URL(rawUrl);
             const h5Url = appUrl.searchParams.get('h5Url') || appUrl.searchParams.get('url');
             if (h5Url) {
+                // URLSearchParams already decoded the wrapper. Preserve escapes
+                // inside the destination unless the whole URL was encoded twice.
+                if (WEB_URL.test(h5Url)) return h5Url;
                 const decoded = decodeURIComponent(h5Url);
                 if (WEB_URL.test(decoded)) return decoded;
             }

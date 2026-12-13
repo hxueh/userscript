@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WSJ Dark Mode
 // @namespace    https://greasyfork.org/users/36282-hxueh
-// @version      0.1.3
+// @version      0.1.4
 // @description  A calm dark mode for The Wall Street Journal that follows the system theme. It covers every page, including menus, paywalls, charts and market tables, without relying on WSJ class names.
 // @author       hxueh
 // @license      MIT
@@ -13,8 +13,20 @@
 // @noframes
 // ==/UserScript==
 
-(() => {
+(function bootWhenReady() {
     'use strict';
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     // WSJ builds its UI with hashed CSS-in-JS class names. Rules that target
     // class names break on every site release and miss new components. This

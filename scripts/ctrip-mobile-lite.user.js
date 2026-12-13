@@ -2,7 +2,7 @@
 // @name         Ctrip Mobile Lite
 // @name:zh-CN   携程移动版精简
 // @namespace    https://github.com/hxueh
-// @version      0.1.1
+// @version      0.1.2
 // @description  Restyles Ctrip mobile with Liquid Glass and system dark mode. Blocks analytics, ads, app launches, and incognito detection. Removes download prompts and floating badges.
 // @description:zh-CN 为携程移动网页加入液态玻璃风格，跟随系统深色模式。拦截统计、广告、App 唤起和无痕检测，移除下载提示与悬浮角标。
 // @author       hxueh
@@ -15,8 +15,20 @@
 // @noframes
 // ==/UserScript==
 
-(() => {
+(function bootWhenReady() {
     'use strict';
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     // Add ?ctml=off to a URL to see the original page, for example to check
     // whether a broken feature is caused by this script.

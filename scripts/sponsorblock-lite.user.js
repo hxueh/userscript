@@ -10,7 +10,7 @@
 // @name:es      SponsorBlock Lite - Saltar patrocinadores YouTube/Bilibili
 // @name:it      SponsorBlock Lite - Salta sponsor YouTube/Bilibili
 // @namespace    https://github.com/hxueh
-// @version      1.2.0
+// @version      1.2.1
 // @description  Auto-skip sponsor segments on YouTube and Bilibili using SponsorBlock API
 // @description:en Auto-skip sponsor segments on YouTube and Bilibili using SponsorBlock API
 // @description:zh-CN 基于 SponsorBlock API 自动跳过 YouTube 和 Bilibili 视频中的赞助片段
@@ -438,7 +438,7 @@
 
             // Check for video element replacement
             if (IS_VINEGAR) {
-                const currentVideo = document.querySelector("video");
+                const currentVideo = findVideoElement();
                 if (currentVideo && currentVideo !== video) {
                     log("Video element replaced, re-attaching...");
                     video = currentVideo;
@@ -598,7 +598,8 @@
 
     function clearPreviewBar() {
         if (previewBarContainer) {
-            previewBarContainer.innerHTML = "";
+            // Clear segments without using a Trusted Types HTML sink on YouTube.
+            previewBarContainer.replaceChildren();
         }
     }
 
@@ -860,23 +861,21 @@
     }
 
     function findVideoElement() {
-        // Bilibili selectors
+        // Keep selection side-effect free so the observer can compare the
+        // preferred player with the one that currently owns the listeners.
+        let video;
         if (IS_BILIBILI) {
-            video =
-                document.querySelector(".bpx-player-video-area video") ||
+            return document.querySelector(".bpx-player-video-area video") ||
                 document.querySelector(".bilibili-player video") ||
                 document.querySelector("video");
-            return video;
         }
 
-        // Vinegar: no YouTube player chrome, so use whichever video element exists
-        if (updateVinegarDetection()) {
-            video = document.querySelector("video");
-            return video;
-        }
+        // Vinegar checks every frame and removes the player chrome.
+        if (IS_VINEGAR) return document.querySelector("video");
 
         // Desktop selectors
         video =
+            document.querySelector("#movie_player video.html5-main-video") ||
             document.querySelector("video.html5-main-video") ||
             document.querySelector("video.video-stream") ||
             document.querySelector("#movie_player video");
@@ -887,7 +886,6 @@
                 document.querySelector("ytm-player video") ||
                 document.querySelector(".player-container video") ||
                 document.querySelector(".html5-video-container video") ||
-                document.querySelector(".video-stream") ||
                 document.querySelector("video[playsinline]") ||
                 document.querySelector("video");
         }
@@ -903,8 +901,8 @@
     // ==================== MUTATION OBSERVER FOR VIDEO ====================
 
     function checkVideoElement() {
-        // Check if video element was added or replaced
-        const currentVideo = document.querySelector("video");
+        // A preview can precede the main player after a navigation.
+        const currentVideo = findVideoElement();
 
         if (currentVideo && currentVideo !== video) {
             log("Video element change detected via observer");
@@ -1034,7 +1032,8 @@
             // Re-check Vinegar detection on each attempt
             updateVinegarDetection();
 
-            if (findVideoElement()) {
+            video = findVideoElement();
+            if (video) {
                 clearInterval(videoFindInterval);
                 videoFindInterval = null;
                 log("Video element found after", attempts, "attempts");
@@ -1110,7 +1109,7 @@
 
             // For Vinegar: periodically check if video element was replaced
             if (IS_VINEGAR && currentVideoID) {
-                const currentVideo = document.querySelector("video");
+                const currentVideo = findVideoElement();
                 if (currentVideo && currentVideo !== video) {
                     log("Video element replacement detected via polling");
                     video = currentVideo;

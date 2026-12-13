@@ -2,7 +2,7 @@
 // @name         Feishu Docs Lite
 // @name:zh-CN   飞书文档精简
 // @namespace    https://github.com/hxueh
-// @version      0.8.0
+// @version      0.8.1
 // @description  Makes Feishu Drive, Wiki, Docs, Sheets and Base lighter: blocks analytics, monitoring and ad trackers, removes tracking characters from titles and hides the help button. Keeps Feishu’s fonts and theme.
 // @description:zh-CN 精简飞书云盘、知识库、云文档、电子表格和多维表格：拦截统计、监控和广告追踪，去除标题中的追踪字符，并隐藏帮助按钮。保留飞书的字体和主题设置。
 // @author       hxueh
@@ -50,22 +50,6 @@
     ];
     const appOf = (path) => APPS.find(([, re]) => re.test(path))?.[0] || null;
 
-    const root = document.documentElement;
-    root.classList.add('fdl');
-    let currentApp = appOf(location.pathname);
-    if (currentApp) root.classList.add('fdl-' + currentApp);
-    // Docs is a single-page app: moving from the wiki to a doc does not
-    // load a new page. Keep the app class current on history changes.
-    // Everything else stays on after a route change, because a page that
-    // is half restyled, or tracked again, would be worse.
-    const syncApp = () => {
-        const next = appOf(location.pathname);
-        if (next === currentApp) return;
-        if (currentApp) root.classList.remove('fdl-' + currentApp);
-        if (next) root.classList.add('fdl-' + next);
-        currentApp = next;
-    };
-
     // ---------------------------------------------------------------------
     // The shared library handles request filtering, watermarks and the
     // invisible tracking characters in document titles for both Lite
@@ -73,7 +57,26 @@
     // single-page app, so the blocker stays on after a route change.
     // ---------------------------------------------------------------------
     FeishuLiteBlocker.install({ cleanTitle: true });
-    FeishuLiteBlocker.onRoute(syncApp);
+    // Install request hooks immediately, but wait for the parser before
+    // applying route classes. Read the current path when the root appears.
+    FeishuLiteBlocker.whenRoot(() => {
+        const root = document.documentElement;
+        root.classList.add('fdl');
+        let currentApp = appOf(location.pathname);
+        if (currentApp) root.classList.add('fdl-' + currentApp);
+        // Docs is a single-page app: moving from the wiki to a doc does not
+        // load a new page. Keep the app class current on history changes.
+        // Everything else stays on after a route change, because a page that
+        // is half restyled, or tracked again, would be worse.
+        const syncApp = () => {
+            const next = appOf(location.pathname);
+            if (next === currentApp) return;
+            if (currentApp) root.classList.remove('fdl-' + currentApp);
+            if (next) root.classList.add('fdl-' + next);
+            currentApp = next;
+        };
+        FeishuLiteBlocker.onRoute(syncApp);
+    });
 
     // ---------------------------------------------------------------------
     // Page CSS: no help button. Fonts, colours and light or dark stay as
@@ -96,5 +99,5 @@ html.fdl .help-block.group-btns { display: none !important; }
 
     // At document-start <head> may not exist yet. The style goes at the end
     // of <html>, after <head>, so it comes after Feishu's own CSS.
-    FeishuLiteBlocker.whenHead(() => root.append(pageStyle));
+    FeishuLiteBlocker.whenHead(() => document.documentElement.append(pageStyle));
 })();

@@ -2,7 +2,7 @@
 // @name         JD Lite
 // @name:zh-CN   京东精简版
 // @namespace    https://github.com/hxueh
-// @version      0.3.1
+// @version      0.3.2
 // @description  Simplifies JD search and product pages with an iOS-style layout for phones and desktops. Keeps product details and buy buttons, blocks tracking, removes ads and popups, and follows system dark mode.
 // @description:zh-CN 以 iOS 风格精简京东搜索页和商品页，适配手机与电脑。保留商品信息和购买按钮，拦截追踪，移除广告与弹窗，并跟随系统深色模式。
 // @author       hxueh
@@ -19,8 +19,20 @@
 // @noframes
 // ==/UserScript==
 
-(() => {
+(function bootWhenReady() {
     'use strict';
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     const STYLE_ID = 'jdl-style';
 

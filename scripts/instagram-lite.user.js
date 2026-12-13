@@ -10,7 +10,7 @@
 // @name:es      Instagram Lite - Estilo iOS 26 sin Reels, anuncios ni sugerencias
 // @name:it      Instagram Lite - Stile iOS 26 senza Reels, pubblicità e suggerimenti
 // @namespace    https://github.com/hxueh
-// @version      0.1.21
+// @version      0.1.22
 // @description  Give Instagram web an iOS 26 "Liquid Glass" look, and remove Reels, Explore, sponsored posts and suggested content
 // @description:en Give Instagram web an iOS 26 "Liquid Glass" look, and remove Reels, Explore, sponsored posts and suggested content
 // @description:zh-CN 为 Instagram 网页版应用 iOS 26 “液态玻璃”风格，并移除 Reels、探索页、赞助帖子和推荐内容
@@ -30,8 +30,20 @@
 // @license      LGPL-3.0-or-later
 // ==/UserScript==
 
-(function () {
+(function bootWhenReady() {
     "use strict";
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     // ==================== CONSTANTS ====================
 

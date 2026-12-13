@@ -2,7 +2,7 @@
 // @name         JD Mobile Lite
 // @name:zh-CN   京东移动端精简搜索
 // @namespace    https://github.com/hxueh
-// @version      0.2.0
+// @version      0.2.1
 // @description  Restyles JD's mobile web for iOS across home, categories, search, product pages, cart, account, shops, rankings, forms, and dialogs in light and dark mode while removing app prompts and overlays.
 // @description:zh-CN 为京东移动网页统一加入 iOS 风格，覆盖首页、分类、搜索、商品详情、购物车、账户、店铺、榜单、表单和弹窗，支持深色模式，同时移除 App 跳转提示与干扰遮罩。
 // @author       hxueh
@@ -19,8 +19,20 @@
 // @license      MIT
 // ==/UserScript==
 
-(function () {
+(function bootWhenReady() {
     'use strict';
+
+    // Some managers inject before <html> exists. Watch only the document's
+    // direct children and disconnect before installing page hooks once.
+    if (!document.documentElement) {
+        const waitForRoot = new MutationObserver(() => {
+            if (!document.documentElement) return;
+            waitForRoot.disconnect();
+            bootWhenReady();
+        });
+        waitForRoot.observe(document, { childList: true });
+        return;
+    }
 
     const HOME_PATHS = new Set(['/', '/index.html']);
     const pageParams = new URLSearchParams(location.search);
