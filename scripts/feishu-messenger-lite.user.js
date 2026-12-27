@@ -2,9 +2,9 @@
 // @name         Feishu Messenger Lite
 // @name:zh-CN   飞书消息精简
 // @namespace    https://github.com/hxueh
-// @version      0.13.1
-// @description  Restyles Feishu messages, contacts, tasks, Workplace and Calendar with Liquid Glass, light and dark themes, and resizable lists. Blocks analytics and ad trackers, and hides the download prompt.
-// @description:zh-CN 为飞书消息、通讯录、任务、工作台和日历加入液态玻璃风格、浅色与深色主题和可调宽度列表。拦截统计与广告追踪，隐藏下载提示。
+// @version      0.14.0
+// @description  Restyles Feishu messages, contacts, tasks, Workplace and Calendar with Liquid Glass, light and dark themes, and resizable lists. Keeps recalled messages readable. Blocks analytics and ad trackers, and hides the download prompt.
+// @description:zh-CN 为飞书消息、通讯录、任务、工作台和日历加入液态玻璃风格、浅色与深色主题和可调宽度列表。保留已撤回的消息内容。拦截统计与广告追踪，隐藏下载提示。
 // @author       hxueh
 // @license      MIT
 // @icon         https://www.feishu.cn/favicon.ico
@@ -1086,6 +1086,17 @@ html.fml :is([class*="message-image" i], [class*="messageImage" i], [class*="ima
     border-radius: var(--fml-radius-m) !important;
 }
 
+/* ---- Recalled messages -------------------------------------------------- */
+html.fml .fml-recalled {
+    margin: 4px 0;
+    padding: 4px 8px;
+    border-left: 3px solid var(--fml-red);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--fml-red) 8%, transparent);
+    text-align: left;
+}
+html:not(.fml) .fml-recalled { display: none; }
+
 /* ---- Motion ------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
     html.fml *, html.fml *::before, html.fml *::after {
@@ -1346,6 +1357,105 @@ html.fml :is([class*="message-image" i], [class*="messageImage" i], [class*="ima
         }
     };
 
+    // ---------------------------------------------------------------------
+    // Recalled messages stay readable. Each message is copied when it is
+    // drawn. When Feishu replaces it with "... recalled a message", the copy
+    // is shown under that notice. Copies stay in memory only: they are gone
+    // after a reload, and a message recalled before it was ever drawn cannot
+    // be shown. If Feishu changes its markup, nothing is saved or shown.
+    // ---------------------------------------------------------------------
+    const CHAT = '.chatMainContent';
+    const MESSAGE = '.js-message-item, .message-item';
+    const ROW = '.messageList .list_items > *';
+    const SAVED_MAX = 500;
+    // The notice must be all of the text, apart from a name or time before it
+    // and an edit link after it. A reply that quotes a recalled message has
+    // its own text at the end, so it does not match.
+    const RECALLED = new RegExp('^.{0,100}(?:'
+        + '[撤收]回了?(?:一[条條則则])?.{0,12}(?:消息|訊息)|(?:消息|訊息)已被?.{0,60}[撤收]回'
+        + '|recalled (?:a|this) message|message (?:was|has been) recalled(?: by .{1,80})?'
+        + ')(?:[\\s。.,，]|重新编辑|重新編輯|Re-?edit|Edit again|\\d{1,2}:\\d{2})*$', 'i');
+    const saved = new Map(); // message id -> { text, images, copy }, oldest first
+
+    const messageId = (el) => {
+        const isId = (v) => /^\d{10,}$/.test(String(v ?? ''));
+        for (const name of ['data-id', 'data-message-id', 'id']) {
+            const value = el.getAttribute(name);
+            if (isId(value)) return value;
+        }
+        // Otherwise read it from the props of the React components around
+        // the element, then of those inside it, but not from other rows.
+        const key = Object.keys(el).find((k) => k.startsWith('__reactInternalInstance') || k.startsWith('__reactFiber'));
+        const idOf = (f) => [f.memoizedProps?.message?.id, f.memoizedProps?.messageId].find(isId);
+        for (let f = key && el[key], i = 0; f && i < 12; f = f.return, i++) {
+            if (f.stateNode instanceof Element && f.stateNode.matches('.list_items')) break;
+            const id = idOf(f);
+            if (id) return String(id);
+        }
+        for (let f = key && el[key].child, i = 0; f && i < 12; f = f.child, i++) {
+            const id = idOf(f);
+            if (id) return String(id);
+        }
+        return null;
+    };
+
+    const keepMessage = (el, force) => {
+        const id = messageId(el);
+        const old = [...el.children].find((c) => c.classList.contains('fml-recalled'));
+        // React can reuse an element for another message.
+        if (old && old.dataset.fmlFor !== id) old.remove();
+        if (!id) return;
+        const shown = old?.isConnected ? old : null;
+        const text = [...el.childNodes].filter((n) => n !== shown).map((n) => n.textContent).join(' ')
+            .replace(/[\u200B-\u200F\u2060-\u2064\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+        const entry = saved.get(id);
+        if (RECALLED.test(text)) {
+            if (!entry || shown) return;
+            const box = document.createElement('div');
+            box.className = 'fml-recalled';
+            box.dataset.fmlFor = id;
+            box.appendChild(entry.copy.cloneNode(true));
+            el.appendChild(box);
+            return;
+        }
+        shown?.remove();
+        const images = el.getElementsByTagName('img').length;
+        if (!text && !images) return;
+        if (!force && entry?.text === text && entry.images === images) return;
+        const copy = el.cloneNode(true);
+        // Feishu must not take the copy for a live message.
+        for (const n of [copy, ...copy.querySelectorAll('*')]) {
+            for (const name of ['id', 'data-id', 'data-message-id']) n.removeAttribute(name);
+            for (const c of [...n.classList]) if (c.startsWith('js-')) n.classList.remove(c);
+        }
+        saved.delete(id);
+        saved.set(id, { text, images, copy });
+        if (saved.size > SAVED_MAX) saved.delete(saved.keys().next().value);
+    };
+
+    const keepMessages = (roots, force = false) => {
+        const found = new Set();
+        const add = (el) => { if (!el.closest('.fml-recalled')) found.add(el); };
+        for (const root of roots) {
+            if (!root.isConnected || !root.closest(CHAT) && !root.querySelector(CHAT)) continue;
+            const own = root.closest(MESSAGE);
+            if (own) { add(own); continue; }
+            for (const el of root.querySelectorAll(MESSAGE)) if (el.closest(CHAT)) add(el);
+            // A recall notice may not be drawn as a message item: use its row.
+            const row = root.closest(ROW);
+            for (const el of row ? [row] : root.querySelectorAll(ROW)) {
+                if (el.closest(CHAT) && !el.querySelector(MESSAGE)) add(el);
+            }
+        }
+        for (const el of found) {
+            try { keepMessage(el, force); } catch { /* unknown markup: leave the message alone */ }
+        }
+    };
+    // Images get their address after the message is drawn, so copy again.
+    document.addEventListener('load', (e) => {
+        if (active && e.target.tagName === 'IMG' && e.target.closest(CHAT)) keepMessages([e.target], true);
+    }, true);
+
     let pending = [];
     let frame = 0;
     const flush = () => {
@@ -1358,12 +1468,17 @@ html.fml :is([class*="message-image" i], [class*="messageImage" i], [class*="ima
         for (const root of roots) if (root.isConnected && !root.closest(SKIP)) scan(root);
     };
     const observer = new MutationObserver((records) => {
+        const added = new Set();
         for (const rec of records) {
             for (const n of rec.addedNodes) {
-                if (n.nodeType === 1) pending.push(n);
-                else if (n.nodeType === 3 && n.parentElement) pending.push(n.parentElement);
+                if (n.nodeType === 1) added.add(n);
+                else if (n.nodeType === 3 && n.parentElement) added.add(n.parentElement);
             }
         }
+        // Not in flush(): a background tab gets no animation frames, and a
+        // message can arrive and be recalled before the tab is shown again.
+        if (added.size) keepMessages(added);
+        for (const n of added) pending.push(n);
         if (pending.length && !frame) frame = requestAnimationFrame(flush);
     });
 
@@ -1761,7 +1876,10 @@ html.fml :is([class*="message-image" i], [class*="messageImage" i], [class*="ima
         document.documentElement.classList.toggle('fml', want);
         if (want) {
             observer.observe(document.documentElement, { childList: true, subtree: true });
-            if (document.body) scan(document.body);
+            if (document.body) {
+                scan(document.body);
+                keepMessages([document.body]);
+            }
             if (now === 'messenger') bootPrefetch();
             placeNavToggle();
             placeResizer();
